@@ -18,23 +18,29 @@
     <input class="dc-field__input dc-field__input--sm" id="{{ form.prefix }}-goal" name="weekly_goal_hours" type="number" min="0" max="168" step="any" inputmode="decimal" value="{{ form.goal_hours }}" aria-describedby="{{ form.prefix }}-goal-help">
     <span class="dc-field__help" id="{{ form.prefix }}-goal-help">Empty for no goal.</span>
   </div>
-  <div class="dc-field">
-    <label class="dc-field__label" for="{{ form.prefix }}-description">Description</label>
-    <textarea class="dc-field__input dc-field__input--area" id="{{ form.prefix }}-description" name="description" maxlength="2000" rows="3">{{ form.description }}</textarea>
-  </div>
-  <div class="dc-field">
-    <label class="dc-field__label" for="{{ form.prefix }}-why">Why it matters to you</label>
-    <textarea class="dc-field__input dc-field__input--area" id="{{ form.prefix }}-why" name="why" maxlength="2000" rows="3">{{ form.why }}</textarea>
-  </div>
-  <div class="dc-inline-form">
-    <div class="dc-field">
-      <label class="dc-field__label" for="{{ form.prefix }}-starts">Starts on</label>
-      <input class="dc-field__input dc-field__input--sm" id="{{ form.prefix }}-starts" name="starts_on" type="date" value="{{ form.starts_on }}">
+  {#- A title is enough; the rest waits here, open once any of it is set. #}
+  <details class="dc-details"{% if !form.description.is_empty() || !form.why.is_empty() || !form.starts_on.is_empty() || !form.ends_on.is_empty() %} open{% endif %}>
+    <summary class="dc-details__summary">More details</summary>
+    <div class="dc-stack">
+      <div class="dc-field">
+        <label class="dc-field__label" for="{{ form.prefix }}-description">Description</label>
+        <textarea class="dc-field__input dc-field__input--area" id="{{ form.prefix }}-description" name="description" maxlength="2000" rows="3">{{ form.description }}</textarea>
+      </div>
+      <div class="dc-field">
+        <label class="dc-field__label" for="{{ form.prefix }}-why">Why it matters to you</label>
+        <textarea class="dc-field__input dc-field__input--area" id="{{ form.prefix }}-why" name="why" maxlength="2000" rows="3">{{ form.why }}</textarea>
+      </div>
+      <div class="dc-inline-form">
+        <div class="dc-field">
+          <label class="dc-field__label" for="{{ form.prefix }}-starts">Starts on</label>
+          <input class="dc-field__input dc-field__input--sm" id="{{ form.prefix }}-starts" name="starts_on" type="date" value="{{ form.starts_on }}">
+        </div>
+        <div class="dc-field">
+          <label class="dc-field__label" for="{{ form.prefix }}-ends">Ends on</label>
+          <input class="dc-field__input dc-field__input--sm" id="{{ form.prefix }}-ends" name="ends_on" type="date" value="{{ form.ends_on }}">
+        </div>
+      </div>
     </div>
-    <div class="dc-field">
-      <label class="dc-field__label" for="{{ form.prefix }}-ends">Ends on</label>
-      <input class="dc-field__input dc-field__input--sm" id="{{ form.prefix }}-ends" name="ends_on" type="date" value="{{ form.ends_on }}">
-    </div>
-  </div>
+  </details>
   <div><button class="dc-btn dc-btn--primary" type="submit"><span class="dc-spin" aria-hidden="true"></span>{{ form.submit }}</button></div>
 </form>

@@ -308,6 +308,33 @@ async fn more_than_three_active_missions_get_a_hint_until_one_is_archived() {
 }
 
 #[tokio::test]
+async fn a_new_mission_starts_on_a_colour_no_active_mission_uses() {
+    let app = TestApp::new().await;
+    let (_credentials, admin) = app.provisioned_admin().await;
+    // The new-mission form is the page's last; its checked colour is the default.
+    let default_colour = |text: &str| {
+        let form = &text[text.rfind("New mission").expect("the new-mission form")..];
+        let checked = form.find(r#"" checked>"#).expect("a checked colour");
+        form[..checked].rsplit('"').next().unwrap().to_owned()
+    };
+    assert_eq!(
+        default_colour(&page(&app, "/missions/manage", &admin).await.text),
+        "0"
+    );
+
+    create(&app, &admin, &[("title", "Maths"), ("colour", "0")]).await;
+    let listed = create(&app, &admin, &[("title", "Music"), ("colour", "1")]).await;
+    assert_eq!(default_colour(&listed.text), "2");
+
+    // An archived mission's colour is free again.
+    let maths = mission_id(&app, "Maths").await;
+    let archived = app
+        .send(write(&format!("/missions/{maths}/archive"), &admin).form(&[("archived", "true")]))
+        .await;
+    assert_eq!(default_colour(&archived.text), "0");
+}
+
+#[tokio::test]
 async fn the_north_star_is_saved_shown_and_cleared() {
     let app = TestApp::new().await;
     let (_credentials, admin) = app.provisioned_admin().await;

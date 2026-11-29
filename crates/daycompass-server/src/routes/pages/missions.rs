@@ -96,13 +96,20 @@ struct ColourChoice {
 }
 
 impl MissionForm {
-    fn blank() -> Self {
+    /// The new-mission form, with the first colour no active mission
+    /// uses yet, so a title is all it needs.
+    fn blank(missions: &[MissionRow]) -> Self {
+        let taken = |slot: &i64| missions.iter().any(|m| !m.archived && m.colour == *slot);
+        let colour = (0..)
+            .take(COLOUR_NAMES.len())
+            .find(|slot| !taken(slot))
+            .unwrap_or(0);
         Self {
             prefix: "new".to_owned(),
             action: "/missions/manage".to_owned(),
             submit: "Add mission",
             title: String::new(),
-            colours: colour_choices(0),
+            colours: colour_choices(colour),
             goal_hours: String::new(),
             description: String::new(),
             why: String::new(),
@@ -196,9 +203,9 @@ async fn own_list(state: &AppState, session: &SessionContext) -> Result<MissionL
     Ok(MissionList {
         active: missions.iter().filter(|m| !m.archived).count(),
         hint_above: ACTIVE_HINT_ABOVE,
+        new_form: MissionForm::blank(&missions),
         missions,
         zone: zone.as_str().to_owned(),
-        new_form: MissionForm::blank(),
     })
 }
 
