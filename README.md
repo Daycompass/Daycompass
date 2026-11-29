@@ -42,7 +42,7 @@ middle, no account with a vendor, and no data that leaves your server.
 
 - **One small binary, one container, one SQLite file.** No external
   database, no queue, no cache to operate.
-- **Web dashboard built in.** Overview of today and the last seven days,
+- **Web dashboard built in.** Screen time per day, with its week as a chart,
   Missions, devices, category rules, account settings and admin pages. Server
   rendered, with htmx served from the binary itself: no npm, no CDN, and
   a strict Content-Security-Policy. Light and dark mode.
