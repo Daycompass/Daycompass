@@ -440,6 +440,7 @@ behind the parts that are not obvious.
 | `POST /api/v1/pair` | Redeem a code, receive a device token. Public. |
 | `POST /api/v1/events` | Report events. Device. |
 | `GET /api/v1/device/me` | Identity and the server's clock. Device. |
+| `GET /api/v1/device/stats` | Your account's screen time per day and category. Device. |
 | `GET /api/v1/events` | Your own events, within a time window. Session. |
 | `GET /api/v1/devices` | Your own devices. Session. |
 | `PATCH /api/v1/devices/{id}` | Rename your own device. Session. |
