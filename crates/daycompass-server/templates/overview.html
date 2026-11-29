@@ -1,9 +1,10 @@
 {% extends "layout_app.html" %}
+{% import "macros.html" as icons %}
 {% block title %}Overview{% endblock %}
 {% block content %}
 <header class="dc-page-head">
   <span class="dc-overline">Overview</span>
-  <h1 class="dc-heading-1">Your week</h1>
+  <h1 class="dc-heading-1">Your screen time</h1>
 </header>
 {% if let Some(hours) = mission_hours %}
 <section class="dc-card dc-stack dc-mission-hours">
@@ -14,26 +15,46 @@
   <div><a class="dc-btn dc-btn--neutral dc-btn--sm" href="/missions/today">Open Missions</a></div>
 </section>
 {% endif %}
-{% if categories.is_empty() %}
-<section class="dc-card dc-empty">
-  {% include "partials/pip_sleepy.html" %}
-  <h2 class="dc-heading-2">Nothing tracked yet</h2>
-  <p class="dc-body-lg dc-muted">Once a paired device syncs, your screen time for the last 7 days shows up here.</p>
-</section>
-{% else %}
 <div class="dc-stack dc-stack--lg">
-  <div class="dc-grid">
-    <section class="dc-card">
-      <h2 class="dc-stat__label">Today</h2>
-      <p class="dc-stat__value">{{ today }}</p>
-    </section>
-    <section class="dc-card">
-      <h2 class="dc-stat__label">Last 7 days</h2>
-      <p class="dc-stat__value">{{ week }}</p>
-    </section>
-  </div>
   <section class="dc-card dc-stack">
-    <h2 class="dc-heading-3">By category, last 7 days</h2>
+    <div>
+      <h2 class="dc-stat__label">{{ day }}</h2>
+      <p class="dc-stat__value">{{ day_total }}</p>
+    </div>
+    {#- A column per day, 100 units wide; a bar links to its day. The
+        scale and day names are HTML, since this SVG stretches. #}
+    <div class="dc-week">
+      <svg class="dc-week__plot" viewBox="0 0 700 300" preserveAspectRatio="none" role="group" aria-label="Screen time per day, Monday to Sunday">
+        <path class="dc-week__grid" d="M0 0H700M0 100H700M0 200H700M0 300H700"/>
+        {%- for bar in bars %}{% if let Some(href) = bar.href %}
+        <a href="/{{ href }}"{% if bar.picked %} aria-current="date"{% endif %}><title>{{ bar.title }}</title><rect class="dc-week__hit" x="{{ bar.column }}" y="0" width="100" height="300"/><rect class="dc-week__bar{% if bar.picked %} dc-week__bar--picked{% endif %}" x="{{ bar.column + 20 }}" y="{{ bar.y }}" width="60" height="{{ bar.height }}"/></a>
+        {%- endif %}{% endfor %}
+      </svg>
+      <div class="dc-week__scale" aria-hidden="true">{% for label in scale %}<span>{{ label }}</span>{% endfor %}<span>0</span></div>
+      <div class="dc-week__days" aria-hidden="true">{% for bar in bars %}<span{% if bar.picked %} class="dc-week__picked"{% endif %}>{{ bar.name }}</span>{% endfor %}</div>
+    </div>
+    <div class="dc-list__actions">
+      {%- if let Some(previous) = previous %}
+      <a class="dc-btn dc-btn--neutral dc-btn--sm" href="/{{ previous }}" aria-label="Previous day">{% call icons::icon("left") %}{% endcall %}</a>
+      {%- endif %}
+      {%- if !is_today %}
+      <a class="dc-btn dc-btn--neutral dc-btn--sm" href="/">Today</a>
+      {%- endif %}
+      {%- if let Some(next) = next %}
+      <a class="dc-btn dc-btn--neutral dc-btn--sm" href="/{{ next }}" aria-label="Next day">{% call icons::icon("right") %}{% endcall %}</a>
+      {%- endif %}
+    </div>
+    <p class="dc-caption">Week total, Monday to Sunday: {{ week_total }}. Days are counted in {{ zone }}.</p>
+  </section>
+  {%- if categories.is_empty() %}
+  <section class="dc-card dc-empty">
+    {% include "partials/pip_sleepy.html" %}
+    <h2 class="dc-heading-2">{% if is_today %}Nothing tracked yet{% else %}Nothing tracked that day{% endif %}</h2>
+    <p class="dc-body-lg dc-muted">Once a paired device syncs, your screen time shows up here, day by day.</p>
+  </section>
+  {%- else %}
+  <section class="dc-card dc-stack">
+    <h2 class="dc-heading-3">By category</h2>
     <ul class="dc-bars">
       {% for row in categories %}
       <li class="dc-bars__row">
@@ -43,10 +64,9 @@
       </li>
       {% endfor %}
     </ul>
-    <p class="dc-caption">Days are counted in {{ zone }}.</p>
   </section>
   <section class="dc-card dc-stack">
-    <h2 class="dc-heading-3">By app, last 7 days</h2>
+    <h2 class="dc-heading-3">By app</h2>
     <ul class="dc-bars">
       {% for row in apps %}
       <li class="dc-bars__row">
@@ -57,6 +77,6 @@
       {% endfor %}
     </ul>
   </section>
+  {%- endif %}
 </div>
-{% endif %}
 {% endblock %}
