@@ -69,17 +69,18 @@ async fn task(app: &TestApp, session: &Session, title: &str) -> String {
         .expect("the task")
 }
 
+/// Adds `minutes` of time on `task`, ending at `end` (just now if empty).
 async fn add_time(
     app: &TestApp,
     session: &Session,
     task: &str,
-    start: &str,
+    minutes: &str,
     end: &str,
 ) -> TestResponse {
     app.send(
         write("/missions/log/entries?week=2026-11-02", session).form(&[
             ("task", task),
-            ("start", start),
+            ("minutes", minutes),
             ("end", end),
         ]),
     )
@@ -114,7 +115,8 @@ async fn time_added_by_hand_shows_on_its_day_and_a_device_pulls_it() {
         &app,
         &admin,
         &reading,
-        "2026-11-04T09:00:00",
+        "90",
+        // Minutes are enough, as a browser sends them.
         "2026-11-04T10:30",
     )
     .await;
@@ -168,14 +170,7 @@ async fn an_entry_can_be_corrected_onto_other_times_and_another_task() {
     let (_credentials, admin) = app.provisioned_admin().await;
     let reading = task(&app, &admin, "Reading").await;
     let writing = task(&app, &admin, "Writing").await;
-    add_time(
-        &app,
-        &admin,
-        &reading,
-        "2026-11-04T09:00:00",
-        "2026-11-04T10:00:00",
-    )
-    .await;
+    add_time(&app, &admin, &reading, "60", "2026-11-04T10:00:00").await;
     let id = entry_id(&app).await;
 
     let editor = page(&app, &format!("{WEEK}&entry={id}"), &admin).await.text;
@@ -224,18 +219,19 @@ async fn time_in_the_future_or_out_of_order_is_refused() {
     let (_credentials, admin) = app.provisioned_admin().await;
     let reading = task(&app, &admin, "Reading").await;
 
-    let past = from_now(-3600);
     let future = from_now(3600);
-    for (start, end) in [
-        ("2026-11-04T10:00:00", "2026-11-04T10:00:00"),
-        ("2026-11-04T10:00:00", "2026-11-04T09:00:00"),
-        (past.as_str(), future.as_str()),
-        (future.as_str(), future.as_str()),
-        ("yesterday", "2026-11-04T09:00:00"),
-        ("2026-11-04T10:00:00", ""),
+    for (minutes, end) in [
+        ("0", "2026-11-04T10:00:00"),
+        ("-30", "2026-11-04T10:00:00"),
+        // More than a day.
+        ("1441", "2026-11-04T10:00:00"),
+        ("half an hour", "2026-11-04T10:00:00"),
+        ("", "2026-11-04T10:00:00"),
+        ("30", future.as_str()),
+        ("30", "yesterday"),
     ] {
-        let response = add_time(&app, &admin, &reading, start, end).await;
-        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{start} {end}");
+        let response = add_time(&app, &admin, &reading, minutes, end).await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{minutes} {end}");
         assert!(response.text.contains("invalid_time_entry"));
     }
     let stored: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM time_entries")
@@ -245,14 +241,7 @@ async fn time_in_the_future_or_out_of_order_is_refused() {
     assert_eq!(stored, 0);
 
     // A correction obeys the same rules.
-    add_time(
-        &app,
-        &admin,
-        &reading,
-        "2026-11-04T09:00:00",
-        "2026-11-04T10:00:00",
-    )
-    .await;
+    add_time(&app, &admin, &reading, "60", "2026-11-04T10:00:00").await;
     let id = entry_id(&app).await;
     let response = app
         .send(
@@ -265,6 +254,25 @@ async fn time_in_the_future_or_out_of_order_is_refused() {
         .await;
     assert_eq!(response.status, StatusCode::BAD_REQUEST);
     assert_eq!(entry(&app, &id).await.2, Some(ts("2026-11-04T10:00:00")));
+}
+
+#[tokio::test]
+async fn time_added_without_an_end_ends_just_now() {
+    let app = TestApp::new().await;
+    let (_credentials, admin) = app.provisioned_admin().await;
+    let reading = task(&app, &admin, "Reading").await;
+
+    let before = jiff::Timestamp::now().as_second();
+    let added = add_time(&app, &admin, &reading, "45", "").await;
+    let after = jiff::Timestamp::now().as_second();
+    assert_eq!(added.status, StatusCode::OK, "{}", added.text);
+    let (_task, start, end, _deleted) = entry(&app, &entry_id(&app).await).await;
+    let end = end.expect("a finished entry");
+    assert!(
+        (before..=after).contains(&end),
+        "{before} <= {end} <= {after}"
+    );
+    assert_eq!(end - start, 45 * 60);
 }
 
 #[tokio::test]
@@ -326,14 +334,7 @@ async fn a_deleted_entry_leaves_the_week() {
     let app = TestApp::new().await;
     let (_credentials, admin) = app.provisioned_admin().await;
     let reading = task(&app, &admin, "Reading").await;
-    add_time(
-        &app,
-        &admin,
-        &reading,
-        "2026-11-04T09:00:00",
-        "2026-11-04T10:00:00",
-    )
-    .await;
+    add_time(&app, &admin, &reading, "60", "2026-11-04T10:00:00").await;
     let id = entry_id(&app).await;
 
     let answer = ok(
@@ -357,14 +358,7 @@ async fn another_accounts_time_cannot_be_touched() {
     let (_bob_id, bob_credentials) = app.create_account(&admin, "bob", "user").await;
     let bob = app.log_in(&bob_credentials).await;
     let reading = task(&app, &admin, "Reading").await;
-    add_time(
-        &app,
-        &admin,
-        &reading,
-        "2026-11-04T09:00:00",
-        "2026-11-04T10:00:00",
-    )
-    .await;
+    add_time(&app, &admin, &reading, "60", "2026-11-04T10:00:00").await;
     let id = entry_id(&app).await;
 
     let text = page(&app, &format!("{WEEK}&entry={id}"), &bob).await.text;
@@ -377,7 +371,11 @@ async fn another_accounts_time_cannot_be_touched() {
         ("end", "2026-11-04T12:00:00"),
     ];
     for request in [
-        write("/missions/log/entries", &bob).form(&fields),
+        write("/missions/log/entries", &bob).form(&[
+            ("task", reading.as_str()),
+            ("minutes", "60"),
+            ("end", "2026-11-04T12:00:00"),
+        ]),
         write(&format!("/missions/log/entries/{id}"), &bob).form(&fields),
         write(&format!("/missions/log/entries/{id}/delete"), &bob),
         write(&format!("/missions/log/entries/{id}/stop"), &bob),

@@ -333,25 +333,50 @@ async fn span_of(
     Ok(read(&form.start).zip(read(&form.end)))
 }
 
+/// Time added by hand: how many minutes, ending at `end`, or just now
+/// when that is left empty.
+#[derive(Deserialize)]
+pub struct AddForm {
+    task: String,
+    minutes: String,
+    #[serde(default)]
+    end: String,
+}
+
+/// The most one entry added by hand can hold: a day.
+const MAX_ADDED_MINUTES: i64 = 24 * 60;
+
 pub async fn add(
     State(state): State<AppState>,
     session: SessionContext,
     Query(view): Query<View>,
-    Form(form): Form<EntryForm>,
+    Form(form): Form<AddForm>,
 ) -> Response {
     let user_id = &session.auth().user.id;
-    let (start, end) = match span_of(&state, user_id, &form).await {
-        Ok(Some(span)) => span,
-        Ok(None) => return ApiError::of(ErrorKind::TimeEntryInvalid).into_response(),
-        Err(error) => return error.into_response(),
+    let now = UnixTime::now();
+    let end = match form.end.trim() {
+        "" => Some(now.as_secs()),
+        raw => match timezone::get_for_user(&state.pool, user_id).await {
+            Ok(zone) => raw.parse().ok().and_then(|local| zone.timestamp_of(local)),
+            Err(err) => return internal(&err, "reading the time zone").into_response(),
+        },
+    };
+    let minutes = form
+        .minutes
+        .trim()
+        .parse::<i64>()
+        .ok()
+        .filter(|minutes| (1..=MAX_ADDED_MINUTES).contains(minutes));
+    let Some((end, minutes)) = end.zip(minutes) else {
+        return ApiError::of(ErrorKind::TimeEntryInvalid).into_response();
     };
     let saved = service::add_entry(
         &state.pool,
         user_id,
         &form.task,
-        start,
+        end - minutes * 60,
         end,
-        UnixTime::now(),
+        now,
     )
     .await;
     answer(&state, &session, &view, saved).await
