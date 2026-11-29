@@ -256,6 +256,13 @@ async fn the_overview_shows_only_the_callers_own_screen_time() {
         .send(TestRequest::get("/api/v1/device/me").authenticated_as_device(&device))
         .await;
     let now = me.body["server_time"].as_i64().unwrap();
+    // Yesterday morning, UTC (the account's zone): one day whatever the
+    // time of day the test runs at.
+    let morning = now - now.rem_euclid(86_400) - 86_400 + 8 * 3600;
+    let yesterday = jiff::Timestamp::from_second(morning)
+        .unwrap()
+        .strftime("%Y-%m-%d")
+        .to_string();
     let ingested = app
         .send(
             TestRequest::post("/api/v1/events")
@@ -263,13 +270,13 @@ async fn the_overview_shows_only_the_callers_own_screen_time() {
                 .json(json!({
                     "events": [{
                         "event_id": "0123456789abcdef0123456789abcdef",
-                        "start_ts": now - 5000,
+                        "start_ts": morning + 3600,
                         "duration_secs": 3600 + 14 * 60,
                         "app_id": "org.example.game",
                         "label": "<i>A Very Private Thing</i>",
                     }, {
                         "event_id": "0123456789abcdef0123456789abcde0",
-                        "start_ts": now - 9000,
+                        "start_ts": morning,
                         "duration_secs": 600,
                         "app_id": "com.whatsapp",
                     }],
@@ -278,8 +285,21 @@ async fn the_overview_shows_only_the_callers_own_screen_time() {
         .await;
     assert_eq!(ingested.body["accepted"], 2, "{:?}", ingested.body);
 
-    let own = app.send(TestRequest::get("/").cookie(&admin.cookie)).await;
+    // Today has none of it, but its week chart has yesterday's bar,
+    // unless today is a Monday and yesterday was last week.
+    let today = app.send(TestRequest::get("/").cookie(&admin.cookie)).await;
+    assert_eq!(today.status, StatusCode::OK);
+    assert!(today.text.contains("Nothing tracked yet"), "{}", today.text);
+    assert!(!today.text.contains("com.whatsapp"), "{}", today.text);
+    assert!(!today.text.contains("Next day"), "{}", today.text);
+
+    let own = app
+        .send(TestRequest::get(&format!("/?day={yesterday}")).cookie(&admin.cookie))
+        .await;
     assert_eq!(own.status, StatusCode::OK);
+    assert!(own.text.contains("1h 24m"), "the day's total: {}", own.text);
+    assert!(own.text.contains(r#"aria-current="date""#), "{}", own.text);
+    assert!(own.text.contains("Next day"), "{}", own.text);
     assert!(
         own.text.contains("&#60;b&#62;Games&#60;/b&#62;"),
         "{}",
@@ -306,7 +326,9 @@ async fn the_overview_shows_only_the_callers_own_screen_time() {
         own.text
     );
 
-    let bobs = app.send(TestRequest::get("/").cookie(&bob.cookie)).await;
+    let bobs = app
+        .send(TestRequest::get(&format!("/?day={yesterday}")).cookie(&bob.cookie))
+        .await;
     assert_eq!(bobs.status, StatusCode::OK);
     assert!(
         !bobs.text.contains("Games"),
@@ -316,7 +338,20 @@ async fn the_overview_shows_only_the_callers_own_screen_time() {
         !bobs.text.contains("org.example.game") && !bobs.text.contains("Private Thing"),
         "another account's apps leaked"
     );
-    assert!(bobs.text.contains("Nothing tracked yet"));
+    assert!(bobs.text.contains("Nothing tracked that day"));
+}
+
+#[tokio::test]
+async fn the_overview_refuses_a_day_that_is_not_a_date() {
+    let app = TestApp::new().await;
+    let (_credentials, admin) = app.provisioned_admin().await;
+
+    for day in ["nope", "2026-13-01", ""] {
+        let response = app
+            .send(TestRequest::get(&format!("/?day={day}")).cookie(&admin.cookie))
+            .await;
+        assert_eq!(response.status, StatusCode::BAD_REQUEST, "{day}");
+    }
 }
 
 #[tokio::test]

@@ -22,7 +22,7 @@ Self-hosted, open source, and built so that nobody - not even the admin - can re
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-    <img src="docs/images/overview-light.png" alt="The Daycompass dashboard: today's and this week's screen time, and a bar per category" width="760">
+    <img src="docs/images/overview-light.png" alt="The Daycompass dashboard: today's screen time, a bar per day of the week, and a bar per category" width="760">
   </picture>
 </p>
 
@@ -42,7 +42,7 @@ middle, no account with a vendor, and no data that leaves your server.
 
 - **One small binary, one container, one SQLite file.** No external
   database, no queue, no cache to operate.
-- **Web dashboard built in.** Overview of today and the last seven days,
+- **Web dashboard built in.** Screen time per day, with its week as a chart,
   Missions, devices, category rules, account settings and admin pages. Server
   rendered, with htmx served from the binary itself: no npm, no CDN, and
   a strict Content-Security-Policy. Light and dark mode.

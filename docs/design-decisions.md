@@ -280,7 +280,9 @@ route.
   `<style>`) and with its history cache off, because a history snapshot
   is the page's HTML - CSRF token included - copied into
   `localStorage`. Bars on the overview are `<progress>` elements for
-  the same reason: a sized `<div>` would need an inline style.
+  the same reason: a sized `<div>` would need an inline style. Its week
+  chart is an inline SVG instead, whose bars are sized by `height`
+  attributes, which the CSP does not govern.
 - **Pages are never cached; assets are revalidated.** Pages carry the
   CSRF token and the account's own numbers, so they stay `no-store`
   like the API. The global `Cache-Control` layer now sets `no-store`
