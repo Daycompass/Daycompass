@@ -233,7 +233,7 @@ impl Fixture {
                 TestRequest::post("/missions/log/entries")
                     .origin(GOOD_ORIGIN)
                     .authenticated(owner)
-                    .form(&borrowed(&probe_span(task.clone()))),
+                    .form(&borrowed(&probe_added(task.clone()))),
             )
             .await;
         assert_eq!(response.status, StatusCode::OK, "{}", response.text);
@@ -342,7 +342,7 @@ impl Fixture {
                 ("enabled", "true".to_owned()),
                 ("distraction", "Social".to_owned()),
             ]),
-            ("POST", "/missions/log/entries") => Some(probe_span(target_id.to_owned())),
+            ("POST", "/missions/log/entries") => Some(probe_added(target_id.to_owned())),
             // Corrected onto the task it is already on.
             ("POST", "/missions/log/entries/{id}") => {
                 let task = sqlx::query_scalar("SELECT task_id FROM time_entries WHERE id = ?1")
@@ -443,6 +443,15 @@ fn unissued_invite_token() -> String {
         .expect("the OS CSPRNG must be available")
         .expose()
         .to_owned()
+}
+
+/// An hour added by hand, as the Log page's form sends it.
+fn probe_added(task: String) -> Vec<(&'static str, String)> {
+    vec![
+        ("task", task),
+        ("minutes", "60".to_owned()),
+        ("end", "2026-11-04T10:00:00".to_owned()),
+    ]
 }
 
 /// A time entry form for `task`: an hour on a past morning.

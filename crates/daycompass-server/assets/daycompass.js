@@ -10,6 +10,9 @@
 //   running block grows, and its "now" line moves, at that rate.
 // * <details id="..."> keep their open state across htmx swaps, so a
 //   section opened by hand does not close after every write.
+// * data-dc-again on a quick-add field: it gets the cursor when its
+//   <details> is opened, empties as soon as its form is sent, and keeps
+//   the cursor and anything typed meanwhile across the answer's swap.
 // * data-dc-sortable lists of data-dc-task items can be reordered by
 //   drag and drop: the drop fills the page's form[data-dc-move] and
 //   submits it, and htmx sends it like any other write. A task can
@@ -76,6 +79,68 @@
     for (const id of open) {
       const el = document.getElementById(id);
       if (el instanceof HTMLDetailsElement && event.target.contains(el)) el.open = true;
+    }
+  });
+
+  // A quick-add field (data-dc-again, with an id) empties as soon as its
+  // form is sent, so the next entry can be typed right away. While the
+  // form is busy, Enter queues what is typed and empties the field
+  // again; each answer then sends the next queued entry. The field the
+  // answer brings gets the cursor and whatever was being typed. A
+  // refused entry gets its text back. Registered after the listener
+  // above, so a <details> around the field is open again first. The
+  // forms swap with settle:0ms: htmx:load then follows the swap at once,
+  // with no gap in which the old field is gone and keys land nowhere.
+  const quick = (form) => form?.querySelector?.("[data-dc-again]");
+  const queued = new Map(); // field id -> texts waiting to be sent
+  let again = null;
+  document.addEventListener("keydown", (event) => {
+    const field = event.target instanceof HTMLInputElement && event.target.matches("[data-dc-again]") ? event.target : null;
+    // hx-disabled-elt disables the button while the form is being sent.
+    if (event.key !== "Enter" || !field?.form?.querySelector("button:disabled")) return;
+    event.preventDefault();
+    if (field.value.trim()) queued.set(field.id, [...(queued.get(field.id) ?? []), field.value]);
+    field.value = "";
+  });
+  document.addEventListener("htmx:configRequest", (event) => {
+    const field = quick(event.detail.elt);
+    if (field) {
+      field.dataset.dcSent = field.value;
+      field.value = "";
+    }
+  });
+  document.addEventListener("htmx:afterRequest", (event) => {
+    const field = quick(event.detail.elt);
+    if (field && !event.detail.successful && !field.value) field.value = field.dataset.dcSent ?? "";
+  });
+  document.addEventListener("htmx:beforeSwap", (event) => {
+    // The form that sent it: this event fires on the swap's target.
+    const field = quick(event.detail.requestConfig?.elt);
+    // Not an error banner, which goes to #dc-flash instead.
+    again = field && event.detail.target?.contains(field) ? { id: field.id, text: field.value } : null;
+  });
+  document.addEventListener("htmx:load", (event) => {
+    const field = again && document.getElementById(again.id);
+    // Not the out-of-band timer pill or flash, which load first.
+    if (!field || !event.target.contains(field)) return;
+    const typing = again.text;
+    again = null;
+    field.focus();
+    const next = queued.get(field.id)?.shift();
+    if (next !== undefined) {
+      // htmx reads the field while the submit event runs, so it sends
+      // `next`; then the field gets back what is being typed.
+      field.value = next;
+      field.form.requestSubmit();
+    }
+    field.value = typing;
+  });
+  // Opening a <details> by hand puts the cursor in its quick-add field.
+  // The click toggles it after this runs, so "not open" means opening.
+  document.addEventListener("click", (event) => {
+    const details = event.target instanceof Element ? event.target.closest("summary")?.parentElement : null;
+    if (details instanceof HTMLDetailsElement && !details.open) {
+      setTimeout(() => details.querySelector("[data-dc-again]")?.focus());
     }
   });
 

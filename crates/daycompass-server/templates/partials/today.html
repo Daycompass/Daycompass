@@ -2,17 +2,6 @@
 {#- Swapped in whole after every write, so the numbers, the lists and the
     timeline always agree. `query` carries the mission filter along. #}
 <div id="today" class="dc-stack dc-stack--lg">
-  <div class="dc-grid">
-    <section class="dc-card">
-      <h2 class="dc-stat__label">Mission hours today</h2>
-      <p class="dc-stat__value">{{ today }}</p>
-    </section>
-    <section class="dc-card dc-stack">
-      <h2 class="dc-stat__label">This week</h2>
-      <p class="dc-stat__value dc-stat__value--lg">{{ week }}{% if week_goal_secs > 0 %} of {{ week_goal }}{% endif %}</p>
-      {% if week_goal_secs > 0 %}<progress class="dc-bar" value="{{ week_secs }}" max="{{ week_goal_secs }}" aria-label="This week: {{ week }} of {{ week_goal }}"></progress>{% endif %}
-    </section>
-  </div>
   {% if left_from_yesterday > 0 %}
   <div class="dc-banner dc-banner--info">{% call icons::icon("info") %}{% endcall %}<div class="dc-inline-form"><span>{{ left_from_yesterday }} {% if left_from_yesterday == 1 %}task{% else %}tasks{% endif %} left from yesterday</span><button class="dc-btn dc-btn--neutral dc-btn--sm" type="button" hx-post="/missions/today/carry-over{{ query }}" hx-target="#today" hx-swap="outerHTML">Move to today</button></div></div>
   {% endif %}
@@ -25,44 +14,48 @@
   </nav>
   {% endif %}
   <section class="dc-card dc-stack">
-    <h2 class="dc-heading-3">Add a task</h2>
-    <form class="dc-stack" method="post" action="/missions/today/tasks{{ query }}" hx-post="/missions/today/tasks{{ query }}" hx-target="#today" hx-swap="outerHTML" hx-disabled-elt="find button">
-      <div class="dc-field">
-        <label class="dc-field__label" for="task-title">Task</label>
-        <input class="dc-field__input" id="task-title" name="title" type="text" maxlength="200" placeholder="Exercise 4" required data-dc-new>
-      </div>
-      <div class="dc-field">
-        <label class="dc-field__label" for="task-mission">Mission</label>
-        <select class="dc-field__input" id="task-mission" name="mission">
-          <option value="">Other (no mission)</option>
-          {% for choice in choices %}<option value="{{ choice.id }}"{% if choice.selected %} selected{% endif %}>{{ choice.title }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="dc-list__actions">
-        <button class="dc-btn dc-btn--primary" type="submit" name="at" value="bottom">{% call icons::icon("plus") %}{% endcall %}<span class="dc-spin" aria-hidden="true"></span>Add to bottom</button>
-        <button class="dc-btn dc-btn--neutral" type="submit" name="at" value="top"><span class="dc-spin" aria-hidden="true"></span>Add to top</button>
-      </div>
-    </form>
-  </section>
-  <section class="dc-card dc-stack">
     <h2 class="dc-heading-3">Today's tasks</h2>
+    {#- One line and Enter; the field is ready for the next task after
+        the answer swaps in (data-dc-again). #}
+    <form id="new" class="dc-quick" method="post" action="/missions/today/tasks{{ query }}" hx-post="/missions/today/tasks{{ query }}" hx-target="#today" hx-swap="outerHTML settle:0ms" hx-disabled-elt="find button">
+      <label class="dc-visually-hidden" for="task-title">New task</label>
+      <input class="dc-field__input dc-quick__title" id="task-title" name="title" type="text" maxlength="200" placeholder="Add a task…" required data-dc-new data-dc-again>
+      <label class="dc-visually-hidden" for="task-mission">Mission</label>
+      <select class="dc-field__input dc-quick__mission" id="task-mission" name="mission">
+        <option value="">No mission</option>
+        {% for choice in choices %}<option value="{{ choice.id }}"{% if choice.selected %} selected{% endif %}>{{ choice.title }}</option>{% endfor %}
+      </select>
+      <button class="dc-btn dc-btn--primary" type="submit">{% call icons::icon("plus") %}{% endcall %}<span class="dc-spin" aria-hidden="true"></span>Add</button>
+    </form>
     {% if open.is_empty() && done.is_empty() && other_open.is_empty() && other_done.is_empty() %}
     <p class="dc-muted">Nothing planned for today yet.</p>
     {% endif %}
     {% let cards = open %}{% let sortable = true %}{% include "partials/task_cards.html" %}
     {% let cards = done %}{% let sortable = false %}{% include "partials/task_cards.html" %}
     {% if !other_open.is_empty() || !other_done.is_empty() %}
-    <details id="other-tasks" class="dc-details">
-      <summary class="dc-details__summary">Other ({{ other_open.len() + other_done.len() }})</summary>
+    {#- Shown, not folded away: a task added without a mission lands here. #}
+    <div id="other-tasks" class="dc-stack">
+      {% if !open.is_empty() || !done.is_empty() %}<h3 class="dc-overline">Other</h3>{% endif %}
       {% let cards = other_open %}{% let sortable = true %}{% include "partials/task_cards.html" %}
       {% let cards = other_done %}{% let sortable = false %}{% include "partials/task_cards.html" %}
-    </details>
+    </div>
     {% endif %}
     {#- Filled in and sent by daycompass.js when a task is dropped. #}
     <form data-dc-move hidden hx-post="/missions/tasks/move{{ query }}" hx-target="#today" hx-swap="outerHTML">
       <input type="hidden" name="task"><input type="hidden" name="after"><input type="hidden" name="before">
     </form>
   </section>
+  <div class="dc-grid">
+    <section class="dc-card">
+      <h2 class="dc-stat__label">Mission hours today</h2>
+      <p class="dc-stat__value">{{ today }}</p>
+    </section>
+    <section class="dc-card dc-stack">
+      <h2 class="dc-stat__label">This week</h2>
+      <p class="dc-stat__value dc-stat__value--lg">{{ week }}{% if week_goal_secs > 0 %} of {{ week_goal }}{% endif %}</p>
+      {% if week_goal_secs > 0 %}<progress class="dc-bar" value="{{ week_secs }}" max="{{ week_goal_secs }}" aria-label="This week: {{ week }} of {{ week_goal }}"></progress>{% endif %}
+    </section>
+  </div>
   <section class="dc-card dc-stack">
     <h2 class="dc-heading-3">Timeline</h2>
     {#- One unit per minute of the day; daycompass.js grows the running

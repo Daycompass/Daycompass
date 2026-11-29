@@ -386,7 +386,9 @@ async fn the_filter_narrows_the_list_and_writes_keep_it() {
     )
     .await;
     let all = add(&app, &admin, &[("title", "Laundry")]).await.text;
-    assert!(all.contains(r#"<details id="other-tasks""#));
+    // Shown, not folded away, so a task added without a mission stays in view.
+    assert!(all.contains(r#"<div id="other-tasks" class="dc-stack">"#));
+    assert!(!all.contains(r#"<details id="other-tasks""#));
     order(&all, &["Algebra", "Scales", "Laundry"]);
 
     let filtered = page(&app, &format!("/missions/today?mission={maths}"), &admin)
