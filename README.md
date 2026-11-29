@@ -22,7 +22,7 @@ Self-hosted, open source, and built so that nobody - not even the admin - can re
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-    <img src="docs/images/overview-light.png" alt="The Daycompass dashboard: today's and this week's screen time, and a bar per category" width="760">
+    <img src="docs/images/overview-light.png" alt="The Daycompass dashboard: today's screen time, a bar per day of the week, and a bar per category" width="760">
   </picture>
 </p>
 
