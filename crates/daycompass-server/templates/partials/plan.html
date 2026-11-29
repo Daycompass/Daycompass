@@ -60,23 +60,18 @@
       {%- endif %}
       <details id="add-{{ column.key }}" class="dc-details">
         <summary class="dc-details__summary">Add a task</summary>
-        <form class="dc-stack" method="post" action="/missions/plan/tasks{{ query }}" hx-post="/missions/plan/tasks{{ query }}" hx-target="#plan" hx-swap="outerHTML" hx-disabled-elt="find button">
+        {#- Opening this puts the cursor in the field, and it stays there
+            after a save (data-dc-again), ready for the next task. #}
+        <form class="dc-quick" method="post" action="/missions/plan/tasks{{ query }}" hx-post="/missions/plan/tasks{{ query }}" hx-target="#plan" hx-swap="outerHTML settle:0ms" hx-disabled-elt="find button">
           <input type="hidden" name="day" value="{{ column.day }}">
-          <div class="dc-field">
-            <label class="dc-field__label" for="title-{{ column.key }}">Task</label>
-            <input class="dc-field__input" id="title-{{ column.key }}" name="title" type="text" maxlength="200" required>
-          </div>
-          <div class="dc-field">
-            <label class="dc-field__label" for="mission-{{ column.key }}">Mission</label>
-            <select class="dc-field__input" id="mission-{{ column.key }}" name="mission">
-              <option value="">Other (no mission)</option>
-              {% for choice in choices %}<option value="{{ choice.id }}"{% if choice.selected %} selected{% endif %}>{{ choice.title }}</option>{% endfor %}
-            </select>
-          </div>
-          <div class="dc-list__actions">
-            <button class="dc-btn dc-btn--primary dc-btn--sm" type="submit" name="at" value="bottom"><span class="dc-spin" aria-hidden="true"></span>Add to bottom</button>
-            <button class="dc-btn dc-btn--neutral dc-btn--sm" type="submit" name="at" value="top"><span class="dc-spin" aria-hidden="true"></span>Add to top</button>
-          </div>
+          <label class="dc-visually-hidden" for="title-{{ column.key }}">New task</label>
+          <input class="dc-field__input dc-quick__title" id="title-{{ column.key }}" name="title" type="text" maxlength="200" placeholder="Add a task…" required data-dc-again>
+          <label class="dc-visually-hidden" for="mission-{{ column.key }}">Mission</label>
+          <select class="dc-field__input dc-quick__mission" id="mission-{{ column.key }}" name="mission">
+            <option value="">No mission</option>
+            {% for choice in choices %}<option value="{{ choice.id }}"{% if choice.selected %} selected{% endif %}>{{ choice.title }}</option>{% endfor %}
+          </select>
+          <button class="dc-btn dc-btn--primary" type="submit"><span class="dc-spin" aria-hidden="true"></span>Add</button>
         </form>
       </details>
     </section>

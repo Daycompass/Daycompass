@@ -400,7 +400,8 @@ select.dc-field__input { -webkit-appearance: none; appearance: none; cursor: poi
 .dc-subnav__item[aria-current="page"] { background: var(--primary-soft); color: var(--text); }
 .dc-subnav__item:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .dc-mission__head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.dc-mission__head .dc-swatch { margin-right: 0; }
+/* Centred on the heading's first 24px line, not on a wrapped title. */
+.dc-mission__head .dc-swatch { margin: calc((24px - 10px) / 2) 0 0; align-self: flex-start; }
 /* Grows and wraps its own text, so a long title keeps the swatch beside it. */
 .dc-mission__head h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .dc-mission__text { white-space: pre-line; overflow-wrap: anywhere; }
@@ -414,6 +415,11 @@ select.dc-field__input { -webkit-appearance: none; appearance: none; cursor: poi
 .dc-details__summary { cursor: pointer; font: 800 14px/20px var(--font-ui); color: var(--secondary); width: max-content; }
 .dc-details__summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
 .dc-details[open] > .dc-details__summary { margin-bottom: var(--space-4); }
+/* One-line add: the title takes the row, mission and button wrap under
+   it when there is no room beside it. */
+.dc-quick { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--space-2); }
+.dc-quick__title { flex: 1 1 14rem; width: auto; min-width: 0; }
+.dc-quick__mission { flex: 1 1 8rem; width: auto; min-width: 0; max-width: 14rem; }
 
 /* The running timer, on every page while one runs. */
 .dc-timer { color: var(--text); text-decoration: none; display: flex; align-items: center; gap: var(--space-2); width: max-content; max-width: 100%; margin: 0 0 var(--space-6); padding: var(--space-2) var(--space-4); border-radius: var(--radius-pill); background: var(--surface); border: 2px solid var(--border); font: 700 14px/20px var(--font-ui); }
@@ -426,10 +432,13 @@ select.dc-field__input { -webkit-appearance: none; appearance: none; cursor: poi
 .dc-subnav__item .dc-swatch { margin-right: var(--space-2); }
 .dc-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .dc-details > .dc-tasks + .dc-tasks, .dc-tasks + .dc-tasks { margin-top: var(--space-2); }
-.dc-task { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-2) 0; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
+/* Stripe, title, buttons in a row; in a narrow list (a phone, a plan
+   column) the buttons go under the title instead of squeezing it. */
+.dc-tasks { container-type: inline-size; }
+.dc-task { display: grid; grid-template-columns: 6px minmax(0, 1fr) auto; align-items: center; column-gap: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-2) 0; border: 2px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); overflow: hidden; }
 .dc-task[draggable="true"] { cursor: grab; }
-.dc-task__stripe { align-self: stretch; width: 6px; flex: none; margin: calc(-1 * var(--space-2)) 0; }
-.dc-task__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.dc-task__stripe { grid-row: span 2; align-self: stretch; margin: calc(-1 * var(--space-2)) 0; }
+.dc-task__main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
 .dc-task__title { font: 800 16px/22px var(--font-ui); overflow-wrap: anywhere; }
 .dc-task__meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .dc-task__meta .dc-tag { align-self: center; }
@@ -437,6 +446,11 @@ select.dc-field__input { -webkit-appearance: none; appearance: none; cursor: poi
 .dc-task__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
 .dc-task__actions .dc-btn { padding: 0 var(--space-2); }
 .dc-task--done .dc-task__title { text-decoration: line-through; color: var(--text-muted); }
+/* After the rules it overrides. */
+@container (max-width: 30rem) {
+  .dc-task { grid-template-columns: 6px minmax(0, 1fr); row-gap: var(--space-1); }
+  .dc-task__actions { grid-column: 2; justify-content: flex-start; }
+}
 
 .dc-timeline { display: block; width: 100%; height: 40px; }
 .dc-timeline--thin { height: 8px; margin-top: var(--space-1); }
@@ -467,6 +481,8 @@ select.dc-field__input { -webkit-appearance: none; appearance: none; cursor: poi
 .dc-plan__tasks { min-height: 4rem; }
 .dc-plan__tasks:empty { border: 2px dashed var(--border); border-radius: var(--radius-lg); }
 .dc-plan .dc-task__actions { justify-content: flex-start; }
+/* A plan card keeps its buttons inside the title block: no third column. */
+.dc-plan .dc-task { grid-template-columns: 6px minmax(0, 1fr); }
 .dc-tag--today { background: var(--primary-soft); color: var(--text); }
 
 /* ---------- Log ---------- */

@@ -422,7 +422,13 @@ from the elapsed seconds the server rendered, using only how much time
 passed on the device, so a device clock that is off does not show a
 wrong time. It also grows the timeline's running block, keeps a
 `<details>` that was opened by hand open across htmx swaps, and does
-drag and drop of tasks. A drop makes no request of its own: it fills
+drag and drop of tasks. A quick-add field (`data-dc-again`: a new task
+on Today, or on a day of the plan) empties the moment its form is
+sent and keeps the cursor across the swap that answers it, so the
+next entry can be typed straight away; an Enter pressed while the form
+is still being sent is queued, not lost. Those forms swap with
+`settle:0ms`, which leaves no moment in which the old field is gone and
+keys land nowhere. A drop makes no request of its own: it fills
 in a form and submits it, and htmx sends that like any other write,
 with the CSRF header. Every write it can make has a button too (up and
 down), so nothing needs a mouse, and without JavaScript the pages
@@ -463,7 +469,9 @@ links to `?entry=<id>`, which opens an editor under the week: start,
 end and task, entered as wall-clock times in the account's time zone
 (`datetime-local`, to the second, so a correction that only changes the
 task does not move the times). Time can also be added by hand, for
-studying away from any device. The writes go through the sync rules
+studying away from any device: as a number of minutes, at most a day,
+ending just now or at an end typed in, so the usual case is one field;
+an exact start and end are left to the editor. The writes go through the sync rules
 like every other, plus two of the dashboard's own, in the service
 (`missions::service`): time read off this server's clock may not lie in
 the future at all, where a device gets some clock skew; and a running
