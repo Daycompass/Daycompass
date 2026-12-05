@@ -720,12 +720,38 @@ it on a sync interval.**
 | Failed device authentication, per address | 429 | `rate_limited` |
 | Requests from this device | 429 | `rate_limited` |
 
-`device/me` and `POST /api/v1/events` share one per-device bucket:
-calling `device/me` spends the same budget as sending events, there are
-not two numbers to keep in step. Missions sync has a bucket of its own. Both are also covered by the per-address limit on
+`device/me`, [`device/stats`](#get-apiv1devicestats) and
+`POST /api/v1/events` share one per-device bucket: calling either read
+spends the same budget as sending events, there are not two numbers to
+keep in step. Missions sync has a bucket of its own. Both are also covered by the per-address limit on
 *failed* authentication - see
 ["Handling errors on device routes"](#handling-errors-on-device-routes)
 below for what to do with either 429.
+
+<!-- route: GET /api/v1/device/stats -->
+### `GET /api/v1/device/stats`
+
+Device auth. The screen time of the account that owns this device,
+across **every** device of that account, summed per calendar day and
+[category](#category-rules-session-auth): the same query parameters,
+the same response and the same failures as
+[`GET /api/v1/stats`](#get-apiv1stats), which a session reads. It
+exists so a client with no session - a phone app that was only ever
+paired - can show the account's screen time.
+
+Totals per day and category only. No event, app id, domain or label is
+ever in the answer, and there is no id parameter: the account is the
+one the device token belongs to. Raw events (`GET /api/v1/events`) and
+the export stay session-only.
+
+```
+GET /api/v1/device/stats?start_ts=1799990000&end_ts=1800000000&day_boundary=account
+```
+
+**Read it when the user opens a screen that shows it, not on a timer.**
+It spends the same per-device budget as sending events.
+
+**Limits:** the same two as [`GET /api/v1/device/me`](#get-apiv1deviceme).
 
 <!-- route: POST /api/v1/events -->
 ### `POST /api/v1/events`
@@ -1495,7 +1521,7 @@ resolve that either.
 | --- | --- | --- |
 | 400 | `bad_request` | `start_ts` or `end_ts` missing, not a number, or an unknown query parameter was sent. |
 | 400 | `invalid_stats_range` | `end_ts` is not strictly after `start_ts`, **or** the span between them is wider than this server allows in one request. |
-| 401 | `unauthenticated` | No session. A device's bearer token does not substitute for one — this route does not accept it. |
+| 401 | `unauthenticated` | No session. A device's bearer token does not substitute for one — this route does not accept it. A device reads the same totals at [`GET /api/v1/device/stats`](#get-apiv1devicestats). |
 
 ## Exporting your account (session auth)
 

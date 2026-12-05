@@ -21,6 +21,12 @@
 //! [`MISSIONS_PREFIX`] may read events, and every one of them must be
 //! session-scoped like the reads above.
 //!
+//! `GET /api/v1/device/stats` is the one read a device may make: the
+//! same per-day, per-category totals as `GET /api/v1/stats`, for the
+//! device's own owner, so the Android app can show them without a
+//! session. Totals only - raw events and the export stay session-only,
+//! and [`DEVICE_STATS_ROUTES`] pins this as the single exception.
+//!
 //! An admin still reaches zero event data, full stop: there is no
 //! admin variant of any of them and no id parameter anywhere that
 //! could point one at another account. None of [`query::list_own`],
@@ -87,6 +93,12 @@ const EVENT_ROUTES: &[(&str, &str)] = &[("POST", "/api/v1/events"), ("GET", "/ap
 /// it has to be named here rather than caught by the substring check.
 const STATS_ROUTES: &[(&str, &str)] = &[("GET", "/api/v1/stats"), ("GET", "/")];
 
+/// The owner's aggregated read for a paired device: the same totals as
+/// `GET /api/v1/stats`, scoped to the device's owner. The only read
+/// here that is device-scoped instead of session-scoped, which is why
+/// it has a list of its own rather than an exception in [`STATS_ROUTES`].
+const DEVICE_STATS_ROUTES: &[(&str, &str)] = &[("GET", "/api/v1/device/stats")];
+
 /// The owner's whole-account download, kept separate for the same
 /// reason as [`STATS_ROUTES`]: its path does not contain "event" either.
 const EXPORT_ROUTES: &[(&str, &str)] = &[("GET", "/api/v1/export")];
@@ -119,9 +131,10 @@ const SQL_VERBS: &[&str] = &[
     "table events",
 ];
 
-/// The inventory may contain exactly the write and the three owner
-/// reads, and every read must be session-scoped - never admin, never
-/// a device's bearer token.
+/// The inventory may contain exactly the write and the owner reads,
+/// and every read must be session-scoped - never admin, and never a
+/// device's bearer token except on [`DEVICE_STATS_ROUTES`], which must
+/// be device-scoped.
 #[test]
 fn the_inventory_has_exactly_the_write_and_the_owner_read() {
     let mut touching: Vec<(&str, &str)> = INVENTORY
@@ -150,6 +163,16 @@ fn the_inventory_has_exactly_the_write_and_the_owner_read() {
         }
     }
 
+    for (method, path) in DEVICE_STATS_ROUTES {
+        let spec = daycompass_server::routes::spec_for(method, path)
+            .unwrap_or_else(|| panic!("{method} {path} must be in the table"));
+        assert_eq!(
+            spec.access,
+            Access::Device,
+            "{method} {path} must be device-scoped, never admin and never a session"
+        );
+    }
+
     // The Missions pages read the caller's own screen time: only ever
     // with a session, never an admin-only route, never a device.
     let missions: Vec<_> = INVENTORY
@@ -176,6 +199,7 @@ fn the_inventory_has_exactly_the_write_and_the_owner_read() {
     for spec in INVENTORY {
         if EVENT_ROUTES.contains(&(spec.method, spec.path))
             || STATS_ROUTES.contains(&(spec.method, spec.path))
+            || DEVICE_STATS_ROUTES.contains(&(spec.method, spec.path))
             || EXPORT_ROUTES.contains(&(spec.method, spec.path))
         {
             continue;

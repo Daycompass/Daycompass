@@ -552,3 +552,28 @@ The integration can be turned off (`users.missions_screen_time`, on by
 default), and off means the Missions pages read no event at all -
 not that they read and hide it. Both settings are dashboard-only, like
 the review day: not synced, but in the export's `settings`.
+
+## Why a device may read its account's stats, and nothing else
+
+`GET /api/v1/stats` was session-only, and the Android app has no
+session: it is paired once and holds a device token, never a password.
+So the app could not show the account's screen time at all.
+`GET /api/v1/device/stats` closes that gap with the smallest read that
+does: the same per-day, per-category totals for the device's own owner,
+across all of the account's devices.
+
+What a device token can reach grows by exactly that. Raw events
+(`GET /api/v1/events`), per-app totals and the export stay session-only,
+because they name apps, domains and labels; a total per category does
+not. A device already pulls the account's missions, so "a device sees
+nothing of its account" was not the rule before this either - "a device
+sees nothing it does not need" is.
+
+The cost is that a stolen device token can read the account's
+per-category screen time until the device is revoked. Revocation takes
+effect on the token's next request, and the read has no id parameter, so
+a token never reaches another account. It shares the per-device budget
+with ingest and `device/me` rather than adding a third number to tune.
+`tests/no_event_reads.rs` names this route as the single device read,
+so a second one would have to be added there on purpose.
+
