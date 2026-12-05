@@ -269,3 +269,107 @@ async fn one_account_cannot_see_anothers_stats() {
         "bob must still see his own screen time through his own session"
     );
 }
+
+/// `GET /api/v1/device/stats` hands a paired device exactly what its
+/// owner's session sees at `GET /api/v1/stats` - every device of the
+/// account, not only the caller - and nothing of another account's.
+#[tokio::test]
+async fn a_device_reads_its_owners_totals_and_nobody_elses() {
+    let app = TestApp::new().await;
+    let (_credentials, admin) = app.provisioned_admin().await;
+    let (_id, bob_credentials) = app.create_account(&admin, "bob", "user").await;
+    let bob = app.log_in(&bob_credentials).await;
+    let bobs_laptop = app.pair_device(&bob, "bobs-laptop", "linux").await;
+    let bobs_phone = app.pair_device(&bob, "bobs-phone", "android").await;
+    let admins_phone = app.pair_device(&admin, "admins-phone", "android").await;
+
+    let me = app
+        .send(TestRequest::get("/api/v1/device/me").authenticated_as_device(&bobs_laptop))
+        .await;
+    let now = me.body["server_time"].as_i64().unwrap();
+    // yesterday, so every event has ended even just after midnight UTC
+    let day_start = (now / 86_400) * 86_400 - 86_400;
+
+    app.send(create_rule(&bob, "app_id", "org.example.study", "Study"))
+        .await;
+    // Only the laptop reports: the phone must still see it.
+    let ingested = app
+        .send(
+            TestRequest::post("/api/v1/events")
+                .authenticated_as_device(&bobs_laptop)
+                .json(json!({
+                    "events": [
+                        {
+                            "event_id": event_id(1),
+                            "start_ts": day_start + 100,
+                            "duration_secs": 600,
+                            "app_id": "org.example.study",
+                        },
+                        {
+                            "event_id": event_id(2),
+                            "start_ts": day_start + 900,
+                            "duration_secs": 45,
+                            "app_id": "org.example.unknown",
+                        },
+                    ],
+                })),
+        )
+        .await;
+    assert_eq!(ingested.body["accepted"], 2, "{:?}", ingested.body);
+
+    for query in [
+        format!("start_ts={day_start}&end_ts={}", day_start + 86_400),
+        format!(
+            "start_ts={day_start}&end_ts={}&day_boundary=account",
+            day_start + 86_400
+        ),
+    ] {
+        let session_view = app
+            .send(
+                TestRequest::get(&format!("/api/v1/stats?{query}"))
+                    .origin(GOOD_ORIGIN)
+                    .authenticated(&bob),
+            )
+            .await;
+        let device_view = app
+            .send(
+                TestRequest::get(&format!("/api/v1/device/stats?{query}"))
+                    .authenticated_as_device(&bobs_phone),
+            )
+            .await;
+        assert_eq!(device_view.status, StatusCode::OK, "{:?}", device_view.body);
+        assert_eq!(
+            device_view.body["days"].as_array().expect("an array").len(),
+            2,
+            "the phone must see the laptop's totals: {:?}",
+            device_view.body
+        );
+        assert_eq!(
+            device_view.body, session_view.body,
+            "a device must see exactly what its owner's session sees"
+        );
+
+        let admins_view = app
+            .send(
+                TestRequest::get(&format!("/api/v1/device/stats?{query}"))
+                    .authenticated_as_device(&admins_phone),
+            )
+            .await;
+        assert_eq!(admins_view.status, StatusCode::OK, "{:?}", admins_view.body);
+        assert!(
+            admins_view.body["days"]
+                .as_array()
+                .expect("an array")
+                .is_empty(),
+            "another account's device must not see bob's screen time"
+        );
+    }
+
+    let inverted = app
+        .send(
+            TestRequest::get("/api/v1/device/stats?start_ts=1000&end_ts=1000")
+                .authenticated_as_device(&bobs_phone),
+        )
+        .await;
+    assert_eq!(inverted.error_code(), Some("invalid_stats_range"));
+}
