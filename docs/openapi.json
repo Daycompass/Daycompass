@@ -2686,6 +2686,111 @@
         ]
       }
     },
+    "/api/v1/device/stats": {
+      "get": {
+        "operationId": "device_stats",
+        "parameters": [
+          {
+            "description": "Inclusive start of the window, Unix seconds.",
+            "in": "query",
+            "name": "start_ts",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Exclusive end of the window, Unix seconds.",
+            "in": "query",
+            "name": "end_ts",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Where a day starts: `utc` (the default) or `account`, the time\nzone set with `PATCH /api/v1/account/timezone`.",
+            "in": "query",
+            "name": "day_boundary",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DayBoundary"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatsResponse"
+                }
+              }
+            },
+            "description": "Sparse daily totals."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`invalid_stats_range`, or `bad_request` for a missing or unknown parameter."
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`unauthenticated`: no valid device token. Stop and re-pair; do not retry in a loop."
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "`rate_limited`. Wait for `Retry-After` seconds.",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds until the window resets.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorBody"
+                }
+              }
+            },
+            "description": "Any other error, in the uniform shape. See the conventions in docs/wire-format.md."
+          }
+        },
+        "security": [
+          {
+            "device_token": []
+          }
+        ],
+        "summary": "Your account's screen time per day and category, at most 366 days (device)",
+        "tags": [
+          "events"
+        ]
+      }
+    },
     "/api/v1/devices": {
       "get": {
         "operationId": "list_devices",

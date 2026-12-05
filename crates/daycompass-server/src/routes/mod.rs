@@ -186,10 +186,10 @@ pub enum Bucket {
     PairIp,
     PairGlobal,
     /// Requests from one authenticated device. Shared by
-    /// `POST /api/v1/events` and `GET /api/v1/device/me`: the name
-    /// says ingest because that is what it was introduced for and
-    /// what its environment variable is called, but both device
-    /// routes count against it.
+    /// `POST /api/v1/events`, `GET /api/v1/device/me` and
+    /// `GET /api/v1/device/stats`: the name says ingest because that is
+    /// what it was introduced for and what its environment variable is
+    /// called, but all three device routes count against it.
     IngestDevice,
     /// *Failed* device authentications from one client address.
     DeviceAuthFail,
@@ -885,6 +885,26 @@ pub const INVENTORY: &[RouteSpec] = &[
             // polls this route is spending the same kind of budget as
             // one that syncs, and two buckets would just be two
             // numbers to keep in step.
+            RateLimit::new(Bucket::IngestDevice, LimitKey::Device),
+        ],
+    },
+    // The account's own screen time for a paired device: the same
+    // aggregation as `GET /api/v1/stats`, scoped to the device's owner,
+    // per day and category only - never a raw event, app id or domain.
+    // The one device read into events; `tests/no_event_reads.rs` was
+    // deliberately extended to allow exactly this route. Same bucket as
+    // `GET /api/v1/device/me`, for the same reason.
+    RouteSpec {
+        method: "GET",
+        path: "/api/v1/device/stats",
+        surface: Surface::Api,
+        access: Access::Device,
+        origin: OriginRule::NoAmbientAuthority,
+        csrf: false,
+        sets_session_cookie: false,
+        max_body_bytes: None,
+        rate_limits: &[
+            RateLimit::new(Bucket::DeviceAuthFail, LimitKey::PeerBeforeAuth),
             RateLimit::new(Bucket::IngestDevice, LimitKey::Device),
         ],
     },
@@ -1673,6 +1693,7 @@ pub fn router(state: AppState) -> Router {
     table.add("GET", "/api/v1/stats", stats::daily_totals);
     table.add("GET", "/api/v1/export", export::export_own);
     table.add("GET", "/api/v1/device/me", events::device_me);
+    table.add("GET", "/api/v1/device/stats", stats::device_daily_totals);
     table.add("POST", "/api/v1/missions/sync", missions::sync);
     table.add("GET", "/api/v1/devices", devices::list_own);
     table.add("PATCH", "/api/v1/devices/{id}", devices::rename_own);
@@ -2349,11 +2370,11 @@ mod tests {
         .validate();
     }
 
-    /// The exemption is pinned to an exact set, so adding a sixth
+    /// The exemption is pinned to an exact set, so adding a seventh
     /// route to it is a deliberate edit to this test rather than a
     /// line in a table nobody re-reads.
     #[test]
-    fn exactly_five_routes_skip_the_origin_check() {
+    fn exactly_six_routes_skip_the_origin_check() {
         let mut exempt: Vec<String> = INVENTORY
             .iter()
             .filter(|spec| matches!(spec.origin, OriginRule::NoAmbientAuthority))
@@ -2365,6 +2386,10 @@ mod tests {
             exempt,
             [
                 "GET /api/v1/device/me",
+                // Bearer only, a safe GET, and its answer is the
+                // device owner's own totals: nothing for a browser to
+                // forge, and nothing a cross-site page could read.
+                "GET /api/v1/device/stats",
                 "POST /api/v1/events",
                 // Bearer only, like ingest: the device layer refuses
                 // the session cookie, so a browser has nothing to forge.

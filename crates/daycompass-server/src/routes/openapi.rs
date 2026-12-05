@@ -80,6 +80,7 @@ const DEVICE: &str = "device_token";
         super::categories::list_own,
         super::categories::delete_own,
         super::stats::daily_totals,
+        super::stats::device_daily_totals,
         super::export::export_own,
         super::missions::sync,
         super::devices::list_own,
