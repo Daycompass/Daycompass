@@ -4,6 +4,9 @@
 //! Session auth, no CSRF (a `GET`), no admin variant - same shape as
 //! `GET /api/v1/events`, and for the same reason: see
 //! `crate::stats`'s module doc.
+//!
+//! `GET /api/v1/device/stats` is the same read for a paired device,
+//! scoped to the device's owner: the same parameters, the same answer.
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
@@ -13,7 +16,7 @@ use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use crate::error::{ApiError, ErrorKind};
-use crate::routes::SessionContext;
+use crate::routes::{DeviceContext, SessionContext};
 use crate::state::AppState;
 use crate::stats::aggregate::{self, AggregateError, DailyCategoryTotal, RangeError};
 use crate::timezone::{self, TimeZoneName};
@@ -90,8 +93,38 @@ pub async fn daily_totals(
     session: SessionContext,
     Query(params): Query<StatsQueryParams>,
 ) -> Response {
-    let user_id = &session.auth().user.id;
+    totals_for(&state, &session.auth().user.id, params).await
+}
 
+/// The same totals for the account that owns the calling device -
+/// every device of that account, not only this one.
+///
+/// Device-authenticated, so a client with no session (the Android app)
+/// can show its account's screen time. Aggregated per day and category
+/// only, like the session route: no event, app id, domain or label
+/// leaves through it. No id parameter: the owner comes from the device
+/// the access layer resolved.
+#[utoipa::path(
+    get,
+    path = "/api/v1/device/stats",
+    tag = "events",
+    operation_id = "device_stats",
+    summary = "Your account's screen time per day and category, at most 366 days (device)",
+    params(StatsQueryParams),
+    responses(
+        (status = 200, description = "Sparse daily totals.", body = StatsResponse),
+        (status = 400, description = "`invalid_stats_range`, or `bad_request` for a missing or unknown parameter.", body = crate::error::ErrorBody),
+    )
+)]
+pub async fn device_daily_totals(
+    State(state): State<AppState>,
+    device: DeviceContext,
+    Query(params): Query<StatsQueryParams>,
+) -> Response {
+    totals_for(&state, &device.device().user_id, params).await
+}
+
+async fn totals_for(state: &AppState, user_id: &str, params: StatsQueryParams) -> Response {
     let zone = match params.day_boundary {
         DayBoundary::Utc => TimeZoneName::utc(),
         DayBoundary::Account => match timezone::get_for_user(&state.pool, user_id).await {

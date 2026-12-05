@@ -7,6 +7,11 @@
 //! `tests/no_event_reads.rs`, which was deliberately extended to allow
 //! this second read rather than having its scan widened.
 //!
+//! One exception to "session-scoped only": `GET /api/v1/device/stats`
+//! hands a paired device the same totals for its own owner, so a client
+//! with no session can show them. Still the owner's own, still no admin
+//! variant and no id parameter; see `docs/design-decisions.md`.
+//!
 //! | Topic | Module |
 //! | --- | --- |
 //! | Range validation, the day/category folding and per-app totals | [`aggregate`] |
