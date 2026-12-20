@@ -42,7 +42,7 @@ RUN mkdir /data && chown 65532:65532 /data
 #
 # Distroless `cc`: glibc and libgcc, nothing else - no shell, no package
 # manager, nothing to log in with. `nonroot` runs as uid 65532.
-FROM gcr.io/distroless/cc-debian13:nonroot@sha256:29ee70762214fe8190cea04ef1c0a84a8365879e047ce8f911ae5a5ab2355fa2
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 
 LABEL org.opencontainers.image.title="daycompass-server" \
       org.opencontainers.image.licenses="AGPL-3.0-only"
