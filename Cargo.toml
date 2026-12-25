@@ -23,7 +23,7 @@ all = { level = "warn", priority = -1 }
 # are picked up automatically, minor/major bumps require a deliberate
 # Cargo.toml edit (and a Dependabot PR to review).
 [workspace.dependencies]
-tokio = { version = "~1.54", features = [
+tokio = { version = "~1.55", features = [
     "rt-multi-thread",
     "macros",
     "signal",
